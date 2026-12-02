@@ -348,6 +348,29 @@ jobs:
             fi
           done
 
+      - name: Verify Windows release version metadata
+        if: env.RUN_BUILD == 'true' && runner.os == 'Windows' && inputs.build_mode == 'release'
+        shell: pwsh
+        working-directory: source
+        env:
+          EXPECTED_VERSION: ${{ needs.resolve.outputs.app_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = 'src-tauri/target/x86_64-pc-windows-msvc/release/dashboard.exe'
+          $info = (Get-Item -LiteralPath $exe).VersionInfo
+          foreach ($field in @('FileVersion', 'ProductVersion')) {
+            if ($info.$field -ne $env:EXPECTED_VERSION) {
+              throw "$field is '$($info.$field)', expected '$env:EXPECTED_VERSION'"
+            }
+          }
+          $numericVersion = ($env:EXPECTED_VERSION -split '[-+]', 2)[0] + '.0'
+          foreach ($field in @('FileVersionRaw', 'ProductVersionRaw')) {
+            if ($info.$field.ToString() -ne "$numericVersion") {
+              throw "$field is '$($info.$field)', expected '$numericVersion'"
+            }
+          }
+          Write-Host "Windows text and numeric versions verified: $env:EXPECTED_VERSION"
+
       - name: Upload bundle
         if: env.RUN_BUILD == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -771,3 +794,4 @@ jobs:
             -r \
             -f manifest.json
           echo "Published retained update announcement to andless/ota/dashboard/release"
+
